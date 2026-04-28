@@ -1,0 +1,9 @@
+flask
+flask-jwt-extended
+flasgger
+flask-cors
+easyocr
+opencv-python
+numpy
+tensorflow
+Werkzeug

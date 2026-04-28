@@ -1,0 +1,346 @@
+openapi: 3.0.3
+info:
+  title: API Gestion de Notes et Détection de Faux Billets
+  description: API unifiée permettant la gestion des étudiants et de leurs notes, ainsi que l'utilisation d'un modèle d'IA pour détecter les faux billets. L'API utilise JWT pour l'authentification et gère les rôles (professeur et etudiant).
+  version: 1.0.0
+servers:
+  - url: https://localhost:5000/api/v1
+    description: Serveur de développement local (HTTPS)
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: 'Entrez votre token JWT dans le format: Bearer <token>'
+  schemas:
+    LoginRequest:
+      type: object
+      required:
+        - username
+        - password
+      properties:
+        username:
+          type: string
+          example: prof_jean
+        password:
+          type: string
+          format: password
+          example: motdepasse123
+    RegisterRequest:
+      type: object
+      required:
+        - username
+        - password
+        - role
+        - first_name
+        - last_name
+      properties:
+        username:
+          type: string
+          example: etu_marc
+        password:
+          type: string
+          format: password
+          example: secret456
+        role:
+          type: string
+          enum: [professeur, etudiant]
+          example: etudiant
+        first_name:
+          type: string
+          example: Marc
+        last_name:
+          type: string
+          example: Dupont
+    AuthResponse:
+      type: object
+      properties:
+        access_token:
+          type: string
+          example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+        user_id:
+          type: integer
+          example: 1
+        role:
+          type: string
+          example: professeur
+    Student:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        user_id:
+          type: integer
+          description: Référence vers l'utilisateur (compte de connexion)
+          example: 2
+        first_name:
+          type: string
+          example: Marc
+        last_name:
+          type: string
+          example: Dupont
+        grade_level:
+          type: string
+          example: Bachelor 2
+    Grade:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 10
+        student_id:
+          type: integer
+          example: 1
+        subject:
+          type: string
+          example: API REST
+        score:
+          type: number
+          format: float
+          example: 18.5
+        date_added:
+          type: string
+          format: date-time
+        added_by_prof_id:
+          type: integer
+          description: ID du professeur qui a ajouté la note
+    DetectionResult:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 5
+        image_name:
+          type: string
+          example: billet_test.jpg
+        is_genuine:
+          type: boolean
+          example: false
+        confidence:
+          type: number
+          format: float
+          example: 98.7
+        analyzed_by_prof_id:
+          type: integer
+        analysis_date:
+          type: string
+          format: date-time
+    Error:
+      type: object
+      properties:
+        message:
+          type: string
+          example: Non autorisé
+        error:
+          type: string
+          example: Unauthorized
+
+security:
+  - bearerAuth: []
+
+paths:
+  /auth/register:
+    post:
+      summary: Inscription d'un nouvel utilisateur
+      tags: [Authentification]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: Utilisateur créé avec succès
+        '400':
+          description: Données invalides ou utilisateur existant
+          
+  /auth/login:
+    post:
+      summary: Connexion et récupération du token JWT
+      tags: [Authentification]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Connexion réussie
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '401':
+          description: Identifiants incorrects
+          
+  /students:
+    get:
+      summary: Liste tous les étudiants
+      tags: [Etudiants]
+      responses:
+        '200':
+          description: Liste des étudiants
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Student'
+    post:
+      summary: Ajouter un nouvel étudiant
+      description: Réservé aux professeurs
+      tags: [Etudiants]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Student'
+      responses:
+        '201':
+          description: Étudiant ajouté
+        '403':
+          description: Accès refusé (non professeur)
+          
+  /students/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+    get:
+      summary: Obtenir les détails d'un étudiant
+      tags: [Etudiants]
+      responses:
+        '200':
+          description: Détails de l'étudiant
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Student'
+        '404':
+          description: Étudiant non trouvé
+    put:
+      summary: Modifier un étudiant
+      description: Réservé aux professeurs
+      tags: [Etudiants]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Student'
+      responses:
+        '200':
+          description: Étudiant mis à jour
+    delete:
+      summary: Supprimer un étudiant
+      description: Réservé aux professeurs
+      tags: [Etudiants]
+      responses:
+        '204':
+          description: Étudiant supprimé
+
+  /grades:
+    get:
+      summary: Liste toutes les notes
+      description: Un étudiant ne verra que ses propres notes. Un professeur verra toutes les notes.
+      tags: [Notes]
+      responses:
+        '200':
+          description: Liste des notes
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Grade'
+    post:
+      summary: Ajouter une nouvelle note
+      description: Réservé aux professeurs
+      tags: [Notes]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Grade'
+      responses:
+        '201':
+          description: Note ajoutée
+
+  /grades/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+    put:
+      summary: Modifier une note
+      description: Réservé aux professeurs
+      tags: [Notes]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Grade'
+      responses:
+        '200':
+          description: Note mise à jour
+    delete:
+      summary: Supprimer une note
+      description: Réservé aux professeurs
+      tags: [Notes]
+      responses:
+        '204':
+          description: Note supprimée
+
+  /detection:
+    get:
+      summary: Consulter l'historique des détections de billets
+      description: Les professeurs et les étudiants peuvent consulter l'historique des billets analysés et leurs résultats.
+      tags: [Détection Faux Billets]
+      responses:
+        '200':
+          description: Historique des détections
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DetectionResult'
+    post:
+      summary: Analyser un billet
+      description: Réservé aux professeurs. Envoie une image de billet pour vérification via le modèle d'IA.
+      tags: [Détection Faux Billets]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: L'image du billet à analyser (.jpg, .png)
+      responses:
+        '200':
+          description: Résultat de l'analyse
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetectionResult'
+        '400':
+          description: Fichier invalide ou manquant
+        '403':
+          description: Accès refusé (non professeur)

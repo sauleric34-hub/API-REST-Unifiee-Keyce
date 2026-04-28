@@ -1,0 +1,36 @@
+# Environnements virtuels Python
+.venv/
+env/
+venv/
+ENV/
+
+# Fichiers compilés Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Fichiers de configuration IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Base de données SQLite
+*.db
+*.sqlite3
+
+# Fichiers de logs
+logs/
+*.log
+
+# Dossiers d'uploads et de rapports générés localement
+uploads/
+rapport analyse/
+*.pdf
+
+# Variables d'environnement locales
+.env
+
+# Modèles ML (s'ils sont trop lourds pour Github, décommenter)
+# *.h5
+# *.pb

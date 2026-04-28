@@ -1,0 +1,680 @@
+{
+  "info": {
+    "name": "API Gestion Notes & Détection Billets - Keyce B2",
+    "_postman_id": "keyce-b2-api-2026",
+    "description": "Collection complète pour l'API unifiée de gestion de notes et détection de faux billets.\n\n## Workflow recommandé :\n1. Lancer le serveur Flask (python app.py)\n2. Exécuter 'Register Professeur' puis 'Login Professeur'\n3. Le token JWT est automatiquement sauvegardé\n4. Tester les routes CRUD et la détection",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "https://localhost:5000/api/v1"
+    },
+    {
+      "key": "token_prof",
+      "value": ""
+    },
+    {
+      "key": "token_etu",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Authentification",
+      "description": "Inscription et connexion des utilisateurs (JWT)",
+      "item": [
+        {
+          "name": "1. Register Professeur",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    pm.test('Professeur créé avec succès', function() {",
+                  "        var json = pm.response.json();",
+                  "        pm.expect(json.role).to.eql('professeur');",
+                  "    });",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"username\": \"prof_jean\",\n    \"password\": \"keyce2026\",\n    \"role\": \"professeur\",\n    \"first_name\": \"Jean\",\n    \"last_name\": \"Dupont\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/auth/register",
+              "host": ["{{base_url}}"],
+              "path": ["auth", "register"]
+            },
+            "description": "Crée un compte professeur. Le professeur peut gérer les étudiants, les notes et lancer des analyses de billets."
+          }
+        },
+        {
+          "name": "2. Register Étudiant",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    pm.test('Étudiant créé avec succès', function() {",
+                  "        var json = pm.response.json();",
+                  "        pm.expect(json.role).to.eql('etudiant');",
+                  "    });",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"username\": \"etu_marc\",\n    \"password\": \"secret456\",\n    \"role\": \"etudiant\",\n    \"first_name\": \"Marc\",\n    \"last_name\": \"Nguema\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/auth/register",
+              "host": ["{{base_url}}"],
+              "path": ["auth", "register"]
+            },
+            "description": "Crée un compte étudiant. L'étudiant est automatiquement ajouté dans la table students. Il ne peut que consulter ses notes et l'historique de détection."
+          }
+        },
+        {
+          "name": "3. Login Professeur ⭐",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    var json = pm.response.json();",
+                  "    pm.collectionVariables.set('token_prof', json.access_token);",
+                  "    pm.test('Token professeur sauvegardé automatiquement', function() {",
+                  "        pm.expect(json.access_token).to.be.a('string');",
+                  "        pm.expect(json.role).to.eql('professeur');",
+                  "    });",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"username\": \"prof_jean\",\n    \"password\": \"keyce2026\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/auth/login",
+              "host": ["{{base_url}}"],
+              "path": ["auth", "login"]
+            },
+            "description": "⭐ IMPORTANT : Exécuter cette requête en premier !\nLe token JWT est automatiquement sauvegardé dans la variable {{token_prof}} pour toutes les requêtes suivantes."
+          }
+        },
+        {
+          "name": "4. Login Étudiant",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    var json = pm.response.json();",
+                  "    pm.collectionVariables.set('token_etu', json.access_token);",
+                  "    pm.test('Token étudiant sauvegardé automatiquement', function() {",
+                  "        pm.expect(json.access_token).to.be.a('string');",
+                  "        pm.expect(json.role).to.eql('etudiant');",
+                  "    });",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"username\": \"etu_marc\",\n    \"password\": \"secret456\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/auth/login",
+              "host": ["{{base_url}}"],
+              "path": ["auth", "login"]
+            },
+            "description": "Connexion en tant qu'étudiant. Le token est sauvegardé dans {{token_etu}}."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Étudiants (CRUD)",
+      "description": "Opérations CRUD sur les étudiants. Seul le professeur peut créer/modifier/supprimer.",
+      "item": [
+        {
+          "name": "GET - Liste des étudiants",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token_prof}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/students",
+              "host": ["{{base_url}}"],
+              "path": ["students"]
+            },
+            "description": "Retourne la liste de tous les étudiants. Accessible par tous les rôles."
+          }
+        },
+        {
+          "name": "POST - Ajouter un étudiant",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token_prof}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"first_name\": \"Alice\",\n    \"last_name\": \"Mbarga\",\n    \"grade_level\": \"Bachelor 2\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/students",
+              "host": ["{{base_url}}"],
+              "path": ["students"]
+            },
+            "description": "Ajoute un nouvel étudiant. Réservé aux professeurs (403 si étudiant)."
+          }
+        },
+        {
+          "name": "GET - Détails d'un étudiant",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token_prof}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/students/1",
+              "host": ["{{base_url}}"],
+              "path": ["students", "1"]
+            },
+            "description": "Retourne les détails d'un étudiant par son ID."
+          }
+        },
+        {
+          "name": "PUT - Modifier un étudiant",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token_prof}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"first_name\": \"Alice\",\n    \"last_name\": \"Mbarga-Fouda\",\n    \"grade_level\": \"Master 1\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/students/2",
+              "host": ["{{base_url}}"],
+              "path": ["students", "2"]
+            },
+            "description": "Modifie un étudiant existant. Réservé aux professeurs."
+          }
+        },
+        {
+          "name": "DELETE - Supprimer un étudiant",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token_prof}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/students/2",
+              "host": ["{{base_url}}"],
+              "path": ["students", "2"]
+            },
+            "description": "Supprime un étudiant et toutes ses notes (CASCADE). Réservé aux professeurs."
+          }
+        },
+        {
+          "name": "POST - Étudiant tente d'ajouter (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Accès refusé pour étudiant', function() {",
+                  "    pm.expect(pm.response.code).to.eql(403);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token_etu}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"first_name\": \"Hack\",\n    \"last_name\": \"Tentative\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/students",
+              "host": ["{{base_url}}"],
+              "path": ["students"]
+            },
+            "description": "Test d'autorisation : un étudiant ne peut pas ajouter un autre étudiant. Doit retourner 403."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Notes (CRUD)",
+      "description": "Opérations CRUD sur les notes. Le professeur voit toutes les notes, l'étudiant ne voit que les siennes.",
+      "item": [
+        {
+          "name": "GET - Toutes les notes (Prof)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token_prof}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/grades",
+              "host": ["{{base_url}}"],
+              "path": ["grades"]
+            },
+            "description": "Le professeur voit TOUTES les notes de tous les étudiants."
+          }
+        },
+        {
+          "name": "POST - Ajouter note API REST",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token_prof}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"student_id\": 1,\n    \"subject\": \"API REST\",\n    \"score\": 16.5\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/grades",
+              "host": ["{{base_url}}"],
+              "path": ["grades"]
+            },
+            "description": "Ajoute une note pour l'étudiant ID 1. Score entre 0 et 20. Réservé aux professeurs."
+          }
+        },
+        {
+          "name": "POST - Ajouter note Python",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token_prof}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"student_id\": 1,\n    \"subject\": \"Python\",\n    \"score\": 18.0\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/grades",
+              "host": ["{{base_url}}"],
+              "path": ["grades"]
+            }
+          }
+        },
+        {
+          "name": "POST - Ajouter note Mathématiques",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token_prof}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"student_id\": 1,\n    \"subject\": \"Mathématiques\",\n    \"score\": 14.0\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/grades",
+              "host": ["{{base_url}}"],
+              "path": ["grades"]
+            }
+          }
+        },
+        {
+          "name": "PUT - Modifier une note",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token_prof}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"subject\": \"API REST\",\n    \"score\": 17.0\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/grades/1",
+              "host": ["{{base_url}}"],
+              "path": ["grades", "1"]
+            },
+            "description": "Modifie la note ID 1. Réservé aux professeurs."
+          }
+        },
+        {
+          "name": "DELETE - Supprimer une note",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token_prof}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/grades/3",
+              "host": ["{{base_url}}"],
+              "path": ["grades", "3"]
+            },
+            "description": "Supprime la note ID 3. Réservé aux professeurs."
+          }
+        },
+        {
+          "name": "GET - Notes de l'étudiant (ses propres)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Étudiant ne voit que ses notes', function() {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json).to.be.an('array');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token_etu}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/grades",
+              "host": ["{{base_url}}"],
+              "path": ["grades"]
+            },
+            "description": "L'étudiant ne voit que SES propres notes (filtrées automatiquement par le backend)."
+          }
+        },
+        {
+          "name": "POST - Note invalide > 20 (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Score > 20 rejeté', function() {",
+                  "    pm.expect(pm.response.code).to.eql(400);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token_prof}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"student_id\": 1,\n    \"subject\": \"Test\",\n    \"score\": 25\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/grades",
+              "host": ["{{base_url}}"],
+              "path": ["grades"]
+            },
+            "description": "Test de validation : un score > 20 doit être rejeté avec 400."
+          }
+        },
+        {
+          "name": "POST - Étudiant tente d'ajouter note (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Étudiant ne peut pas ajouter de note', function() {",
+                  "    pm.expect(pm.response.code).to.eql(403);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token_etu}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"student_id\": 1,\n    \"subject\": \"Triche\",\n    \"score\": 20\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/grades",
+              "host": ["{{base_url}}"],
+              "path": ["grades"]
+            },
+            "description": "Test d'autorisation : un étudiant ne peut pas ajouter de note. Doit retourner 403."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Détection Faux Billets",
+      "description": "Analyse d'images de billets via le service de détection (CNN + OCR + FFT).\nLe professeur envoie une image, le service retourne le résultat.\nL'historique est consultable par tous.",
+      "item": [
+        {
+          "name": "POST - Analyser un billet (Prof)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token_prof}}" }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "",
+                  "description": "Sélectionnez une image de billet (.jpg, .png)"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/detection",
+              "host": ["{{base_url}}"],
+              "path": ["detection"]
+            },
+            "description": "Envoie une image de billet en form-data.\n\n📌 INSTRUCTIONS :\n1. Cliquer sur le champ 'file' → Select Files\n2. Choisir une image de billet (.jpg ou .png)\n3. Cliquer sur Send\n\nLe service de détection analyse l'image via CNN + OCR + FFT et retourne le verdict."
+          }
+        },
+        {
+          "name": "GET - Historique détections (Prof)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token_prof}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/detection",
+              "host": ["{{base_url}}"],
+              "path": ["detection"]
+            },
+            "description": "Retourne l'historique de toutes les analyses de billets."
+          }
+        },
+        {
+          "name": "GET - Historique détections (Étudiant)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Étudiant peut consulter historique', function() {",
+                  "    pm.expect(pm.response.code).to.eql(200);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token_etu}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/detection",
+              "host": ["{{base_url}}"],
+              "path": ["detection"]
+            },
+            "description": "L'étudiant peut consulter l'historique des billets analysés et leurs résultats."
+          }
+        },
+        {
+          "name": "POST - Étudiant tente d'analyser (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Étudiant ne peut pas analyser', function() {",
+                  "    pm.expect(pm.response.code).to.eql(403);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token_etu}}" }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": ""
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/detection",
+              "host": ["{{base_url}}"],
+              "path": ["detection"]
+            },
+            "description": "Test d'autorisation : un étudiant ne peut pas lancer d'analyse. Doit retourner 403."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Santé & Sécurité",
+      "description": "Vérification de l'état de l'API et tests de sécurité.",
+      "item": [
+        {
+          "name": "GET - Santé de l'API",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('API opérationnelle', function() {",
+                  "    pm.expect(pm.response.code).to.eql(200);",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.statut).to.eql('OK');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/sante",
+              "host": ["{{base_url}}"],
+              "path": ["sante"]
+            },
+            "description": "Vérifie l'état de l'API et de ses modules (JWT, SQLite, CNN, détection)."
+          }
+        },
+        {
+          "name": "GET - Sans token (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Accès sans token refusé', function() {",
+                  "    pm.expect(pm.response.code).to.eql(401);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/students",
+              "host": ["{{base_url}}"],
+              "path": ["students"]
+            },
+            "description": "Test de sécurité : accéder à une route protégée sans token JWT doit retourner 401."
+          }
+        }
+      ]
+    }
+  ]
+}
