@@ -645,11 +645,11 @@ class Application(tk.Tk):
             return
             
         det = self._detections_data[idx]
-        rapport_texte = self.det_details_text.get("1.0", "end-1c")
+        details = det.get("details", {})
         
         path = filedialog.asksaveasfilename(
             title="Enregistrer le rapport PDF",
-            initialfile=f"Rapport_Analyse_{det.get('id')}.pdf",
+            initialfile=f"Rapport_Analyse_{det.get('id', 'Billet')}.pdf",
             defaultextension=".pdf",
             filetypes=[("Fichiers PDF", "*.pdf")]
         )
@@ -658,20 +658,148 @@ class Application(tk.Tk):
             
         try:
             from fpdf import FPDF
-            pdf = FPDF()
+            
+            class PDFReport(FPDF):
+                def header(self):
+                    self.set_font("Helvetica", "B", 16)
+                    self.set_text_color(255, 255, 255)
+                    self.set_fill_color(22, 33, 62)  # Bleu profond
+                    self.cell(0, 15, "RAPPORT D'EXPERTISE : DÉTECTION DE CONTREFAÇON", border=0, ln=1, align="C", fill=True)
+                    self.ln(5)
+                
+                def footer(self):
+                    self.set_y(-15)
+                    self.set_font("Helvetica", "I", 8)
+                    self.set_text_color(128, 128, 128)
+                    self.cell(0, 10, f"Page {self.page_no()}/{{nb}} - Généré automatiquement par l'API Unifiée", align="C")
+
+            pdf = PDFReport()
+            pdf.alias_nb_pages()
             pdf.add_page()
             
-            # Gestion basique de l'encodage (remplacement des emojis par des equivalents texte)
-            texte_clean = rapport_texte.replace("🚨", "[ALERTE]").replace("✅", "[OK]").replace("📊", "[STATS]").replace("🔍", "[INFO]").replace("💡", "[RECOMMANDATION]").replace("⚠️", "[ATTENTION]")
+            # --- TITRE & FICHIER ---
+            pdf.set_font("Helvetica", "B", 12)
+            pdf.set_text_color(0, 0, 0)
+            nom_fichier = det.get('image_name', 'Inconnu')
+            pdf.cell(0, 10, f"Fichier analysé : {nom_fichier}".encode('latin-1', 'replace').decode('latin-1'), ln=1)
             
-            pdf.set_font("Helvetica", size=11)
-            for ligne in texte_clean.split("\n"):
-                pdf.cell(200, 7, txt=ligne.encode('latin-1', 'replace').decode('latin-1'), ln=True)
+            # --- IMAGE DU BILLET ---
+            chemin_img = details.get("chemin_serveur")
+            if not chemin_img or not os.path.exists(chemin_img):
+                chemin_img = self.det_fichier_path
+            
+            if chemin_img and os.path.exists(chemin_img):
+                try:
+                    pdf.image(chemin_img, x=110, y=35, w=85)
+                except Exception:
+                    pass # Si l'image n'est pas lisible
+            else:
+                pdf.set_xy(110, 35)
+                pdf.set_font("Helvetica", "I", 10)
+                pdf.set_text_color(150, 150, 150)
+                pdf.cell(85, 40, "[Image non disponible]", border=1, align="C")
+            
+            # --- RÉSULTAT GLOBAL ---
+            decision = det.get('decision', 'N/A')
+            score = det.get('score_global', 0)
+            confiance = details.get('niveau_confiance', 'N/A')
+            
+            if decision == "AUTHENTIQUE":
+                color = (0, 150, 0)
+            elif decision == "SUSPECT":
+                color = (255, 140, 0)
+            else:
+                color = (200, 0, 0)
                 
+            pdf.set_y(35)
+            pdf.set_font("Helvetica", "B", 12)
+            pdf.set_text_color(50, 50, 50)
+            pdf.cell(90, 8, "DÉCISION FINALE :", ln=1)
+            
+            pdf.set_font("Helvetica", "B", 16)
+            pdf.set_text_color(*color)
+            pdf.cell(90, 10, f"{decision}".encode('latin-1', 'replace').decode('latin-1'), ln=1)
+            
+            pdf.set_text_color(0, 0, 0)
+            pdf.set_font("Helvetica", "", 12)
+            pdf.cell(90, 8, f"Indice de confiance : {score}% ({confiance})".encode('latin-1', 'replace').decode('latin-1'), ln=1)
+            pdf.ln(8)
+            
+            # --- ANOMALIES ---
+            anomalies = details.get("anomalies_detectees", [])
+            pdf.set_font("Helvetica", "B", 11)
+            pdf.set_text_color(255, 255, 255)
+            pdf.set_fill_color(200, 50, 50) if decision != "AUTHENTIQUE" else pdf.set_fill_color(50, 150, 50)
+            pdf.cell(90, 8, " JUSTIFICATION (ANOMALIES) ", ln=1, fill=True)
+            pdf.set_font("Helvetica", "", 10)
+            pdf.set_text_color(0, 0, 0)
+            pdf.ln(2)
+            
+            if anomalies and anomalies != ["Aucune anomalie détectée"]:
+                for a in anomalies:
+                    txt = f"- {a}".encode('latin-1', 'replace').decode('latin-1')
+                    pdf.multi_cell(90, 6, txt)
+            else:
+                pdf.multi_cell(90, 6, "Aucune anomalie critique detectee par les algorithmes.")
+                
+            # Assurer qu'on est en dessous de l'image pour la suite
+            pdf.set_y(max(pdf.get_y(), 90))
+            pdf.ln(10)
+            
+            # --- DÉTAILS PAR MODULE ---
+            pdf.set_font("Helvetica", "B", 11)
+            pdf.set_text_color(255, 255, 255)
+            pdf.set_fill_color(50, 50, 100)
+            pdf.cell(0, 8, " DÉTAILS DE L'ÉVALUATION PAR MODULE ", ln=1, fill=True)
+            pdf.set_font("Helvetica", "", 10)
+            pdf.set_text_color(0, 0, 0)
+            pdf.ln(3)
+            
+            scores = details.get("scores_par_module", {})
+            mod_data = [
+                ("Analyse Visuelle (Contraste, Trame, Feutre)", scores.get('analyse_visuelle', 'N/A')),
+                ("Analyse Fréquentielle (FFT)", scores.get('analyse_fft', 'N/A')),
+                ("Analyse OCR (Texte)", scores.get('texte_ocr', 'Désactivé')),
+                ("Réseau de Neurones (CNN)", scores.get('reseau_neurones', 'Désactivé'))
+            ]
+            
+            for nom, val in mod_data:
+                pdf.set_font("Helvetica", "B", 10)
+                pdf.cell(80, 6, nom.encode('latin-1', 'replace').decode('latin-1'), border=0)
+                pdf.set_font("Helvetica", "", 10)
+                pdf.cell(0, 6, str(val).encode('latin-1', 'replace').decode('latin-1'), border=0, ln=1)
+                
+            pdf.ln(5)
+            
+            # --- ÉTAT PHYSIQUE ---
+            etat = details.get("etat_billet", {})
+            pdf.set_font("Helvetica", "B", 11)
+            pdf.set_text_color(255, 255, 255)
+            pdf.set_fill_color(100, 100, 100)
+            pdf.cell(0, 8, " ÉTAT PHYSIQUE ESTIMÉ ", ln=1, fill=True)
+            pdf.set_font("Helvetica", "", 10)
+            pdf.set_text_color(0, 0, 0)
+            pdf.ln(3)
+            
+            txt_etat = f"Niveau d'usure calculé : {etat.get('niveau_usure', 'N/A')} (Coefficient: {etat.get('coefficient_usure', 'N/A')})"
+            pdf.multi_cell(0, 6, txt_etat.encode('latin-1', 'replace').decode('latin-1'))
+            pdf.ln(5)
+            
+            # --- RECOMMANDATION ---
+            pdf.set_font("Helvetica", "B", 11)
+            pdf.set_text_color(255, 255, 255)
+            pdf.set_fill_color(255, 140, 0)
+            pdf.cell(0, 8, " RECOMMANDATION SYSTÈME ", ln=1, fill=True)
+            pdf.set_font("Helvetica", "I", 11)
+            pdf.set_text_color(0, 0, 0)
+            pdf.ln(3)
+            
+            reco = f"{details.get('recommandation', 'Aucune recommandation disponible.')}"
+            pdf.multi_cell(0, 6, reco.encode('latin-1', 'replace').decode('latin-1'))
+            
             pdf.output(path)
             messagebox.showinfo("Succès", f"Rapport exporté en PDF avec succès :\n{path}")
-        except ImportError:
-            messagebox.showerror("Erreur", "La bibliothèque fpdf2 n'est pas installée. Le rapport PDF ne peut être généré.")
+            
         except Exception as e:
             messagebox.showerror("Erreur", f"Échec de la génération PDF : {str(e)}")
 

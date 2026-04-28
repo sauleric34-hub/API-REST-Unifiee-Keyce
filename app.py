@@ -370,6 +370,9 @@ def analyser_billet():
     if "erreur" in resultat:
         return reponse_erreur(422, "Image non exploitable", resultat["erreur"])
 
+    # Ajouter le chemin du fichier sauvegardé pour pouvoir le récupérer dans le PDF
+    resultat["chemin_serveur"] = chemin
+
     # Sauvegarder en base de données
     prof_id = int(get_jwt_identity())
     database.sauvegarder_detection(
